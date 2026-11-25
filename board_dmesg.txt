@@ -1,0 +1,218 @@
+[   13.557994] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs5_2g4 value=18
+[   13.558008] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs6_2g4 value=16
+[   13.558023] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs7_2g4 value=16
+[   13.558038] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs8_2g4 value=16
+[   13.558053] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs9_2g4 value=16
+[   13.558067] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs10_2g4 value=15
+[   13.558082] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=lvl_11ax_mcs11_2g4 value=15
+[   13.558099] AICWFDBG(LOGINFO)	rwnx_plat_userconfig_parsing: txpwr_loss
+[   13.558112] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=loss_enable_2g4 value=0
+[   13.558128] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=loss_value_2g4 value=2
+[   13.558144] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=loss_enable_5g value=0
+[   13.558159] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=loss_value_5g value=5
+[   13.558174] AICWFDBG(LOGINFO)	rwnx_plat_userconfig_parsing: txpwr_ofst
+[   13.558186] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_enable value=0
+[   13.558201] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_1_4 value=0
+[   13.558216] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_5_9 value=0
+[   13.558231] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_10_13 value=0
+[   13.558245] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_36_64 value=0
+[   13.558261] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_100_120 value=0
+[   13.558276] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_122_140 value=0
+[   13.558291] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=ofst_chan_142_165 value=0
+[   13.558306] AICWFDBG(LOGINFO)	rwnx_plat_userconfig_parsing: xtal cap
+[   13.558319] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=xtal_enable value=0
+[   13.558336] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=xtal_cap value=24
+[   13.558352] AICWFDBG(LOGINFO)	rwnx_plat_nvram_set_value:command=xtal_cap_fine value=31
+[   13.558382] AICWFDBG(LOGINFO)	userconfig download complete
+[   13.558382] 
+[   13.558399] AICWFDBG(LOGINFO)	Read FW mem: 00150000
+[   13.558640] AICWFDBG(LOGINFO)	cfm: [00150000] = 00e100a1
+[   13.558672] AICWFDBG(LOGINFO)	Start app: 00150000, 5
+[   13.564693] AICWFDBG(LOGINFO)	is 5g support = 0, vendor_info = 0x00
+[   13.564872] AICWFDBG(LOGINFO)	Firmware Version: zh Aug 08 2023 20:31:22 - g41bc49e
+[   13.564904] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:enable:1
+[   13.564918] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_1m_2g4:20
+[   13.564931] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_2m_2g4:20
+[   13.564943] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_5m5_2g4:20
+[   13.564954] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_11m_2g4:20
+[   13.564966] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_6m_2g4:20
+[   13.564978] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_9m_2g4:20
+[   13.564990] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_12m_2g4:20
+[   13.565003] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_18m_2g4:20
+[   13.565015] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_24m_2g4:18
+[   13.565028] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_36m_2g4:18
+[   13.565040] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_48m_2g4:16
+[   13.565053] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11b_11ag_54m_2g4:16
+[   13.565065] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs0_2g4:20
+[   13.565077] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs1_2g4:20
+[   13.565088] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs2_2g4:20
+[   13.565101] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs3_2g4:20
+[   13.565112] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs4_2g4:18
+[   13.565125] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs5_2g4:18
+[   13.565136] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs6_2g4:16
+[   13.565149] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs7_2g4:16
+[   13.565162] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs8_2g4:16
+[   13.565175] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11n_11ac_mcs9_2g4:16
+[   13.565187] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs0_2g4:20
+[   13.565199] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs1_2g4:20
+[   13.565211] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs2_2g4:20
+[   13.565232] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs3_2g4:20
+[   13.565245] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs4_2g4:18
+[   13.565257] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs5_2g4:18
+[   13.565270] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs6_2g4:16
+[   13.565282] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs7_2g4:16
+[   13.565295] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs8_2g4:16
+[   13.565308] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs9_2g4:16
+[   13.565321] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs10_2g4:15
+[   13.565333] AICWFDBG(LOGINFO)	get_userconfig_txpwr_lvl_v2_in_fdrv:lvl_11ax_mcs11_2g4:15
+[   13.565347] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:enable:1
+[   13.565359] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_1m_2g4:20
+[   13.565371] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_2m_2g4:20
+[   13.565383] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_5m5_2g4:20
+[   13.565395] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_11m_2g4:20
+[   13.565406] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_6m_2g4:20
+[   13.565419] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_9m_2g4:20
+[   13.565431] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_12m_2g4:20
+[   13.565443] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_18m_2g4:20
+[   13.565455] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_24m_2g4:18
+[   13.565467] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_36m_2g4:18
+[   13.565479] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_48m_2g4:16
+[   13.565491] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11b_11ag_54m_2g4:16
+[   13.565503] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs0_2g4:20
+[   13.565515] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs1_2g4:20
+[   13.565527] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs2_2g4:20
+[   13.565539] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs3_2g4:20
+[   13.565550] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs4_2g4:18
+[   13.565562] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs5_2g4:18
+[   13.565575] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs6_2g4:16
+[   13.565588] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs7_2g4:16
+[   13.565600] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs8_2g4:16
+[   13.565612] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11n_11ac_mcs9_2g4:16
+[   13.565625] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs0_2g4:20
+[   13.565646] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs1_2g4:20
+[   13.565659] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs2_2g4:20
+[   13.565672] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs3_2g4:20
+[   13.565684] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs4_2g4:18
+[   13.565697] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs5_2g4:18
+[   13.565709] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs6_2g4:16
+[   13.565721] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs7_2g4:16
+[   13.565732] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs8_2g4:16
+[   13.565745] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs9_2g4:16
+[   13.565758] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs10_2g4:15
+[   13.565771] AICWFDBG(LOGINFO)	rwnx_send_txpwr_lvl_req:lvl_11ax_mcs11_2g4:15
+[   13.566010] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:enable      :0
+[   13.566042] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_1_4    :0
+[   13.566056] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_5_9    :0
+[   13.566068] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_10_13  :0
+[   13.566081] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_36_64  :0
+[   13.566094] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_100_120:0
+[   13.566106] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_122_140:0
+[   13.566118] AICWFDBG(LOGINFO)	get_userconfig_txpwr_ofst_in_fdrv:chan_142_165:0
+[   13.566131] AICWFDBG(LOGINFO)	rwnx_send_txpwr_ofst_req:Do not use txpwr_ofst
+[   13.568416] AICWFDBG(LOGINFO)	rwnx_send_rf_calib_req in,chipid=1
+[   13.568581] AICWFDBG(LOGINFO)	get_userconfig_xtal_cap:enable       :0
+[   13.568703] AICWFDBG(LOGINFO)	get_userconfig_xtal_cap:xtal_cap     :24
+[   13.569125] AICWFDBG(LOGINFO)	get_userconfig_xtal_cap:xtal_cap_fine:31
+[   13.812164] AICWFDBG(LOGINFO)	get macaddr:14,2e
+[   13.813262] AICWFDBG(LOGINFO)	DFS: radar st = 0
+[   13.813297] AICWFDBG(LOGINFO)	HT supp 1, VHT supp 1, HE supp 1
+[   13.813850] AICWFDBG(LOGINFO)	rwnx_reg_notifier
+[   13.813897] AICWFDBG(LOGINFO)	rwnx_radar_set_domain 
+[   13.814472] AICWFDBG(LOGINFO)	getRegdomainFromRwnxDB set ccode:00 
+[   13.814529] AICWFDBG(LOGINFO)	rwnx_get_countrycode_channels support channel:1 2 3 4 5 6 7 8 9 10 11 12 13 14 
+[   13.814599] ieee80211 phy0: 
+[   13.814599] *******************************************************
+[   13.814599] ** CAUTION: USING PERMISSIVE CUSTOM REGULATORY RULES **
+[   13.814599] *******************************************************
+[   13.815133] AICWFDBG(LOGINFO)	rwnx_interface_add: wlan%d, 2, 10
+[   13.815342] AICWFDBG(LOGINFO)	interface add:14 a 2 77 91 2e
+[   13.815488] AICWFDBG(LOGINFO)	aicwf_set_wireless_ext Enter
+[   13.860838] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   13.861916] AICWFDBG(LOGINFO)	New interface create wlan0
+[   13.862019] AICWFDBG(LOGINFO)	rwnx_platform_init rwnx_cfg80211_init exit 
+[   13.864429] usbcore: registered new interface driver aic8800_fdrv
+[   14.317779] aic_btusb: AICBT_RELEASE_NAME: 202012_ANDROID
+[   14.317826] aic_btusb: AicSemi Bluetooth USB driver module init, version 2.1.0
+[   14.317919] aic_btusb: RELEASE DATE: 2023_1211_1958 
+[   14.317919] 
+[   14.318211] aic_btusb: btusb_probe: usb_interface 1549637e, bInterfaceNumber 0, idVendor 0xa69c, idProduct 0x88dc
+[   14.318302] aicwf_usb_chipmatch USE AIC8800DC
+[   14.318338] endpoint num 3
+[   14.318362] endpoint num 4
+[   14.318376] endpoint num 4
+[   14.318421] aic_btusb: firmware_info_init: Auto suspend is disabled
+[   14.318453] aic_btusb: btusb_probe: download begining...
+[   14.318471] download_patch: Download fw patch start, cached 1
+[   14.319791] fw_config: fw status = 0x0000, length 4, 1d 1 0 0
+[   14.319869] fw_config rd_data is 11d
+[   14.322684] hci_send_dbg_rd_mem_cmd: fw status = 0x0000, length 4, c 0 0 0
+[   14.322717] set_bbpll_config Crystal not provided by CPU 
+[   14.323603] system_config: fw status = 0x0000, length 4, 18 88 c7 7
+[   14.324346] system_config: fw status = 0x0000, length 4, 2 0 18 88
+[   14.324416] chip_id = c7, sub_chip_id = 2
+[   14.325089] check_fw_status: fw status = 0x0012
+[   14.325113] download_patch aicbt_fw desc:aic8800dch u02 bt patch 
+[   14.325158] download_patch [0x40506004]: 0x04318000
+[   14.325693] download_patch [0x40506004]: 0x04338000
+[   14.326213] aic_load_firmware :firmware path = /lib/firmware/aic8800DC/fw_patch_table_8800dc_u02h.bin  
+[   14.328553] size = 656  p - rawdata = 0x10 
+[   14.328649] cur->type 0, len 4
+[   14.328710] size = 656  p - rawdata = 0x48 
+[   14.328754] cur->type 1, len 2
+[   14.328798] size = 656  p - rawdata = 0x70 
+[   14.328830] cur->type 2, len 23
+[   14.328858] size = 656  p - rawdata = 0x140 
+[   14.328914] cur->type 3, len 9
+[   14.328966] size = 656  p - rawdata = 0x1a0 
+[   14.329022] cur->type 4, len 2
+[   14.329060] size = 656  p - rawdata = 0x1c8 
+[   14.329104] cur->type 5, len 11
+[   14.329158] size = 656  p - rawdata = 0x238 
+[   14.329329] cur->type 6, len 8
+[   14.329398] aicbt_patch_info_unpack head_t->len:4 base_len:4 
+[   14.329421] aicbt_patch_info_unpack memcpy_len:4 
+[   14.329435] aicbt_patch_info_unpack adid_addrinf:10ee64 addr_adid:100f60 
+[   14.329454] aic_load_firmware :firmware path = /lib/firmware/aic8800DC/fw_patch_8800dc_u02h.bin  
+[   14.337405] ### Upload fw_patch_8800dc_u02h.bin firmware, @ = 10a430  size=19272
+[   14.406249] fw download complete
+[   14.406249] 
+[   14.406308] aicbt_ext_patch_data_load nothing ext patch need to load 
+[   14.408338] patch_table_load bt btmode:1 
+[   14.408408] patch_table_load bt uart_baud:1500000 
+[   14.408435] patch_table_load bt uart_flowctrl:1 
+[   14.408448] patch_table_load bt lpm_enable:0 
+[   14.408477] patch_table_load bt tx_pwr:28463 
+[   14.409945] patch version - Jan 05 2026 11:09:36 - git 2daa61b
+[   14.409983] download_patch download complete
+[   14.409996] aic_btusb: btusb_probe: download ending...
+[   14.417821] usbcore: registered new interface driver aic_btusb
+[   14.430059] aic_btusb: btusb_open: Start
+[   14.430107]  download_patch 0
+[   14.430171] aic_btusb: btusb_open: End
+[   14.467824] Bluetooth: MGMT ver 1.22
+[   14.794284] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   14.795173] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   14.803708] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   14.803987] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   14.815428] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.022085] AICWFDBG(LOGINFO)	rwnx_virtual_interface_add: 10, p2p-dev-wlan0
+[   15.022131] AICWFDBG(LOGINFO)	rwnx_virtual_interface_add, ifname=p2p-dev-wlan0, wdev=4a453c22, vif_idx=1
+[   15.022183] AICWFDBG(LOGERROR)	p2p dev addr=12 a 2 77 91 2e
+[   15.022215] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.022246] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.155362] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.157349] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.157800] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.158573] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.166382] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.167685] AICWFDBG(LOGINFO)	get_txpwr_max:txpwr_max:20 
+[   15.167959] AICWFDBG(LOGINFO)	P2P interface started
+[   15.743103] file system registered
+[   16.086686] read descriptors
+[   16.086752] read strings
+[   16.207336] dwc2 ff740000.usb: bound driver configfs-gadget.rockchip
+[   16.361007] dwc2 ff740000.usb: new device is high-speed
+[   16.393821] android_work: sent uevent USB_STATE=CONNECTED
+[   16.394165] dwc2 ff740000.usb: new address 2
+[   16.417952] android_work: sent uevent USB_STATE=CONFIGURED
+[   26.249896] platform vdd-arm: deferred probe pending

@@ -1,0 +1,17 @@
+{
+  // WSL 里安装的 DeepSeek Harness，注册成 ACP agent（工作区级配置）
+  "acp.agents": {
+    "DeepSeek Harness": {
+      "command": "/home/jt/.local/node/bin/node",
+      "args": [
+        "/home/jt/.local/node/lib/node_modules/@deepseek-ai/dsh/lib/bin.js",
+        "--profile",
+        "acp"
+      ],
+      "env": {}
+    }
+  },
+  "acp.defaultWorkingDirectory": "",
+  "acp.autoApprovePermissions": "ask",
+  "acp.logTraffic": true
+}

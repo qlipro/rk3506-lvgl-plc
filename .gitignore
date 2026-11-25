@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------
+# 构建产物：可重新生成，不进版本库
+# ---------------------------------------------------------------
+build_plc/
+lvgl_app/build/
+
+# host 自测 / sanitizer 二进制（make / make sanitize 重建）
+lvgl_app/plc/test_plc
+lvgl_app/plc/test_plc_san
+lvgl_app/plc/test_plc_runtime
+lvgl_app/plc/test_plc_runtime_san
+lvgl_app/plc/test_plc_json
+lvgl_app/plc/test_plc_json_san
+lvgl_app/plc/test_plc_project
+lvgl_app/plc/test_plc_project_san
+lvgl_app/plc/test_plc_store
+lvgl_app/plc/test_plc_store_san
+lvgl_app/plc/test_plc_compile
+lvgl_app/plc/test_plc_compile_san
+lvgl_app/plc/test_plc_layout
+lvgl_app/plc/board_selftest
+lvgl_app/plc/plc_check
+
+# 误重定向产生的日志垃圾（历史遗留）
+lvgl_app/cmake.logcd
+
+# ---------------------------------------------------------------
+# 抓帧临时文件：fbcapture 输出的原始 PPM，约 1.8 MB/张
+# 保留 .png 转换结果，原始帧不入库
+# ---------------------------------------------------------------
+*.ppm
+
+# ---------------------------------------------------------------
+# AutoShop 官方帮助解包（241 MB，外部资料，非项目产物）
+# 需要时从原始 CHM 重新解包，见 autoshop解包与样本分析.md
+# ---------------------------------------------------------------
+.autoshop_unpack/
+
+# ---------------------------------------------------------------
+# 归档快照：由 .tar.gz 保留，展开树不入库
+# ---------------------------------------------------------------
+archive/*/
+
+# ---------------------------------------------------------------
+# 编辑器 / 系统临时文件
+# ---------------------------------------------------------------
+*.tmp
+*.swp
+.DS_Store

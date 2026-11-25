@@ -1,0 +1,255 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <dirent.h>
+#include <limits.h>
+#include <time.h>
+#include "my_pwm.h"
+
+#define PWM_CLASS_PATH "/sys/class/pwm"
+#define PWM_OF_NODE_NAME "pwm@ff931000"
+#define PWM_CHANNEL_INDEX "0"
+#define PWM_PERIOD_NS 1000000
+
+static char pwm_export_path[PATH_MAX];
+static char pwm_channel_path[PATH_MAX];
+static int pwm_ready;
+
+static int find_pwm_chip(void) {
+    DIR *dir = opendir(PWM_CLASS_PATH);
+    if (!dir) {
+        fprintf(stderr, "❌ PWM 无法打开 %s: %s\n",
+                PWM_CLASS_PATH, strerror(errno));
+        return -1;
+    }
+
+    struct dirent *entry;
+    int found = 0;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strncmp(entry->d_name, "pwmchip", 7) != 0)
+            continue;
+
+        char of_node_path[PATH_MAX];
+        char target[PATH_MAX];
+        int length = snprintf(of_node_path, sizeof(of_node_path),
+                              PWM_CLASS_PATH "/%s/device/of_node",
+                              entry->d_name);
+        if (length < 0 || (size_t)length >= sizeof(of_node_path))
+            continue;
+
+        ssize_t target_length = readlink(of_node_path, target, sizeof(target) - 1);
+        if (target_length < 0)
+            continue;
+        target[target_length] = '\0';
+
+        const char *node_name = strrchr(target, '/');
+        node_name = node_name ? node_name + 1 : target;
+        if (strcmp(node_name, PWM_OF_NODE_NAME) != 0)
+            continue;
+
+        length = snprintf(pwm_export_path, sizeof(pwm_export_path),
+                          PWM_CLASS_PATH "/%s/export", entry->d_name);
+        if (length < 0 || (size_t)length >= sizeof(pwm_export_path))
+            continue;
+
+        length = snprintf(pwm_channel_path, sizeof(pwm_channel_path),
+                          PWM_CLASS_PATH "/%s/pwm" PWM_CHANNEL_INDEX,
+                          entry->d_name);
+        if (length < 0 || (size_t)length >= sizeof(pwm_channel_path))
+            continue;
+
+        found = 1;
+        break;
+    }
+
+    closedir(dir);
+    if (!found) {
+        fprintf(stderr, "❌ PWM 未找到设备树节点 %s\n", PWM_OF_NODE_NAME);
+        return -1;
+    }
+
+    return 0;
+}
+
+// 辅助函数：向 sysfs 写入字符串
+static int write_sysfs(const char *path, const char *value) {
+    int fd = open(path, O_WRONLY);
+    if (fd < 0) {
+        fprintf(stderr, "❌ PWM 无法打开 %s: %s\n", path, strerror(errno));
+        return -1;
+    }
+
+    size_t len = strlen(value);
+    ssize_t written = write(fd, value, len);
+    int saved_errno = errno;
+    if (close(fd) < 0 && written == (ssize_t)len) {
+        fprintf(stderr, "❌ PWM 无法关闭 %s: %s\n", path, strerror(errno));
+        return -1;
+    }
+    if (written != (ssize_t)len) {
+        fprintf(stderr, "❌ PWM 无法写入 %s: %s\n", path,
+                written < 0 ? strerror(saved_errno) : "short write");
+        return -1;
+    }
+
+    return 0;
+}
+
+static int write_pwm_attr(const char *attribute, const char *value) {
+    char path[PATH_MAX];
+    int length = snprintf(path, sizeof(path), "%s/%s",
+                          pwm_channel_path, attribute);
+    if (length < 0 || (size_t)length >= sizeof(path)) {
+        fprintf(stderr, "❌ PWM 属性路径过长: %s\n", attribute);
+        return -1;
+    }
+
+    return write_sysfs(path, value);
+}
+
+// 初始化 PWM 底层硬件
+void init_pwm_hardware(void) {
+    pwm_ready = 0;
+    if (find_pwm_chip() != 0)
+        return;
+
+    if (access(pwm_channel_path, F_OK) != 0 &&
+        write_sysfs(pwm_export_path, PWM_CHANNEL_INDEX) != 0) {
+        if (access(pwm_channel_path, F_OK) != 0)
+            return;
+    }
+
+    for (int attempt = 0; attempt < 100 && access(pwm_channel_path, F_OK) != 0;
+         attempt++) {
+        const struct timespec delay = { .tv_sec = 0, .tv_nsec = 1000000 };
+        nanosleep(&delay, NULL);
+    }
+    if (access(pwm_channel_path, F_OK) != 0) {
+        fprintf(stderr, "❌ PWM 通道未出现: %s\n",
+                pwm_channel_path);
+        return;
+    }
+
+    char enable_path[PATH_MAX];
+    int length = snprintf(enable_path, sizeof(enable_path), "%s/enable",
+                          pwm_channel_path);
+    if (length < 0 || (size_t)length >= sizeof(enable_path)) {
+        fprintf(stderr, "❌ PWM enable 属性路径过长\n");
+        return;
+    }
+
+    char enable_value[16];
+    int fd = open(enable_path, O_RDONLY);
+    if (fd < 0) {
+        fprintf(stderr, "❌ PWM 无法读取 %s: %s\n",
+                enable_path, strerror(errno));
+        return;
+    }
+    ssize_t bytes_read = read(fd, enable_value, sizeof(enable_value) - 1);
+    int saved_errno = errno;
+    close(fd);
+    if (bytes_read <= 0) {
+        fprintf(stderr, "❌ PWM 无法读取 %s: %s\n", enable_path,
+                bytes_read < 0 ? strerror(saved_errno) : "empty value");
+        return;
+    }
+    enable_value[bytes_read] = '\0';
+
+    if (enable_value[0] == '1' &&
+        write_pwm_attr("enable", "0") != 0)
+        return;
+
+    if (write_pwm_attr("period", "1000000") != 0 ||
+        write_pwm_attr("duty_cycle", "0") != 0) { // 1kHz
+        return;
+    }
+
+    pwm_ready = 1;
+    printf("✅ PWM 硬件初始化完成 (默认关闭)\n");
+}
+
+// 滑动条事件回调
+static void slider_pwm_event_cb(lv_event_t * e) {
+    if (!pwm_ready)
+        return;
+
+    lv_obj_t * slider = lv_event_get_target(e);
+    int val = lv_slider_get_value(slider); 
+    int duty_ns = (val * PWM_PERIOD_NS) / 100;
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%d", duty_ns);
+    if (write_pwm_attr("duty_cycle", buf) == 0)
+        printf("PWM 占空比已设为: %d%%\n", val);
+}
+
+// 开关事件回调
+static void switch_pwm_event_cb(lv_event_t * e) {
+    if (!pwm_ready)
+        return;
+
+    lv_obj_t * sw = lv_event_get_target(e);
+    if (lv_obj_has_state(sw, LV_STATE_CHECKED)) {
+        if (write_pwm_attr("enable", "1") == 0)
+            printf("🟢 PWM 输出已开启\n");
+    } else {
+        if (write_pwm_attr("enable", "0") == 0)
+            printf("🔴 PWM 输出已关闭\n");
+    }
+}
+
+// 按钮点击中转函数，把 void* 强转回函数指针调用
+static void back_btn_event_cb(lv_event_t * e) {
+    pwm_back_cb_t cb = (pwm_back_cb_t)lv_event_get_user_data(e);
+    if (cb) cb();
+}
+
+// 创建 PWM 页面 UI
+void create_pwm_screen(lv_obj_t * parent_scr, pwm_back_cb_t back_cb) {
+    lv_obj_t * scr = parent_scr; // 直接用外部传进来的屏幕对象
+
+    lv_obj_set_style_bg_color(scr, lv_color_hex(0x102010), 0);
+
+    // 标题
+    lv_obj_t * title = lv_label_create(scr);
+    lv_label_set_text(title, "PWM Control");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_color(title, lv_color_hex(0x00FFCC), 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 40);
+
+    // --- 开关 (Switch) ---
+    lv_obj_t * sw_label = lv_label_create(scr);
+    lv_label_set_text(sw_label, "Enable PWM:");
+    lv_obj_set_style_text_color(sw_label, lv_color_white(), 0);
+    lv_obj_align(sw_label, LV_ALIGN_CENTER, -150, -60);
+
+    lv_obj_t * sw = lv_switch_create(scr);
+    lv_obj_align(sw, LV_ALIGN_CENTER, 0, -60);
+    lv_obj_add_event_cb(sw, switch_pwm_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    // --- 滑动条 (Slider) ---
+    lv_obj_t * slider_label = lv_label_create(scr);
+    lv_label_set_text(slider_label, "Duty Cycle (%):");
+    lv_obj_set_style_text_color(slider_label, lv_color_white(), 0);
+    lv_obj_align(slider_label, LV_ALIGN_CENTER, -150, 20);
+
+    lv_obj_t * slider = lv_slider_create(scr);
+    lv_obj_set_width(slider, 250);
+    lv_obj_align(slider, LV_ALIGN_CENTER, 50, 20);
+    lv_slider_set_range(slider, 0, 100); 
+    lv_slider_set_value(slider, 0, LV_ANIM_OFF); 
+    lv_obj_add_event_cb(slider, slider_pwm_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+
+    // --- 返回按钮 ---
+    lv_obj_t * btn = lv_btn_create(scr);
+    lv_obj_set_size(btn, 200, 60);
+    lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -30);
+    lv_obj_t * btn_label = lv_label_create(btn);
+    lv_label_set_text(btn_label, "<- home");
+    lv_obj_center(btn_label);
+    
+    // 传入回调函数指针
+    lv_obj_add_event_cb(btn, back_btn_event_cb, LV_EVENT_CLICKED, (void*)back_cb);
+}
