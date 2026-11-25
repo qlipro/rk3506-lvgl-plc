@@ -90,22 +90,41 @@
 
 ---
 
-## 5. 重复与冗余（已核实，尚未清理）
+## 5. 已执行的清理（2026-11-25 23:33）
 
-清理动作已跳过，等命令。以下为实测结论，届时可直接执行：
+隔离目录 `archive/pruned-20261125-2330/`，未直接删除。确认无用后可直接 `rm -rf` 该目录。
 
-| 项 | 证据 | 体积 |
+| 已移出 | 依据 | 体积 |
 |---|---|---|
 | 根目录 10 个 `.ppm` | 9 个有等价 png（7 个同名一致 + `now2.ppm`→`board_now.png`、`plc_screen2.ppm`→`plc_screen3.png`，均 100%，BGR 序） | 18 MB |
-| `plc_screen.ppm` | 与所有 png **不**等价（全像素比对差 2175 样本）。独立历史画面，删了就没了 | 1.8 MB |
-| `plc_screen.png` / `plc_final.png` / `lvgl_app/plc/plc_screen.png` | md5 同为 `f6c3a158…`，三份同图 | ~100 KB |
-| `plc_render4.png` / `lvgl_app/plc/plc_screen_tree.png` | md5 同为 `b4715123…` | 36 KB |
-| `autoshop_INT_001.txt` / `autoshop_SBR_001.txt` | md5 同为 `20f4fe80…`，内容都是 15 行注释 | 238 B |
-| `DXF.zip` ↔ `dxf/` | 解包后单文件 `cmp` 逐字节一致 | 二选一 145 KB |
-| `LCEDA.zip` ↔ `lceda_proj/` | 解包后单文件 `cmp` 逐字节一致 | 二选一 5.1 MB |
-| `archive/*/` 展开树 ↔ 同名 `.tar.gz` | v4 逐文件一致 | 1.76 MB |
-| `lvgl_app/plc/` 测试二进制 ×15 | `make` 可重建 | 3.5 MB |
+| `lvgl_app/plc/` 测试二进制 ×14 | `make` 可重建（已验证 `make test_plc` + 运行通过） | 5.7 MB |
 | `lvgl_app/build/` | 旧构建目录，产物已被 `build_plc/` 覆盖 | 2.4 MB |
+| `lvgl_app/cmake.logcd` | `EXIT=127` 的误重定向垃圾 | 8 KB |
+
+**唯一例外已保留**：`plc_screen.ppm` 与所有 png 不等价（全像素比对差 2175 样本），是独立历史画面。已转存为根目录 [plc_screen_hist.png](plc_screen_hist.png)（30 KB，RGB 序已修正），原始 PPM 仍在隔离目录。
+
+### 5.1 不要删的文件（重要）
+
+同哈希 **≠** 可删。以下文件被文档链接直接引用，删除会断链：
+
+| 文件 | 引用位置 |
+|---|---|
+| 根 `plc_screen.png` | [板载梯形图PLC实施方案.md](板载梯形图PLC实施方案.md):775 `![PLC 编辑器](plc_screen.png)` |
+| 根 `plc_render4.png` | [板载梯形图PLC实施方案.md](板载梯形图PLC实施方案.md):838 `![整树渲染](plc_render4.png)` |
+| `autoshop_INT_001.txt` | [板载梯形图PLC实施方案.md](板载梯形图PLC实施方案.md):401 |
+| `autoshop_SBR_001.txt` | [板载梯形图PLC实施方案.md](板载梯形图PLC实施方案.md):402 |
+| `lvgl_app/plc/plc_screen_tree.png` | `lvgl_app/plc/README.md`:254 |
+
+`plc_screen.png` 与 `plc_final.png` 与 `lvgl_app/plc/plc_screen.png` 三者同哈希 `f6c3a158…`，但**前两个被链接**。真要省这 100 KB，成本是改文档，不值。
+
+### 5.2 尚未处理（需决策，非清理遗留）
+
+| 项 | 情况 | 决策点 |
+|---|---|---|
+| `DXF.zip` ↔ `dxf/` | 解包单文件 `cmp` 逐字节一致 | 保留哪份 |
+| `LCEDA.zip` ↔ `lceda_proj/` | 同上 | 保留哪份 |
+| `archive/*/` 展开树 ↔ `.tar.gz` | v4 逐文件一致 | 是否只留 tarball |
+| `my_pwm.c.bak` | 与 `my_pwm.c` 差 260 行（不是小备份） | 是否已有 git 后可弃 |
 
 `.autoshop_unpack/`（241 MB）**不是缓存**：装着文档引用的 4 个官方帮助页原文，删了链接即失效。磁盘剩 866 GB / 1007 GB，不缺空间，不建议删。
 
