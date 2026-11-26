@@ -18,6 +18,8 @@ lvgl_app/plc/test_plc_store_san
 lvgl_app/plc/test_plc_compile
 lvgl_app/plc/test_plc_compile_san
 lvgl_app/plc/test_plc_layout
+lvgl_app/plc/test_plc_io_hw
+lvgl_app/plc/test_plc_io_map
 lvgl_app/plc/board_selftest
 lvgl_app/plc/plc_check
 
