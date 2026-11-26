@@ -49,6 +49,13 @@ static int rmio_fd = -1;
 static volatile unsigned *rmio_map;
 static int pwm_mux_cache = -2;   /* -2 = 尚未同步过 */
 
+/*
+ * PLC 持有 Y4 期间，PWM 页的使能开关只读。
+ * 这里用独立标志而不是 LV_STATE_DISABLED 作为唯一依据，是因为
+ * pwm_ui_sync_state() 会根据 pinmux 反复改 DISABLED，两者会互相覆盖。
+ */
+static int pwm_plc_locked;
+
 static int find_pwm_chip(void) {
     DIR *dir = opendir(PWM_CLASS_PATH);
     if (!dir) {
@@ -264,13 +271,15 @@ static void pwm_ui_sync_state(void) {
             lv_label_set_text(pwm_mux_label, "Pin 1 -> unknown");
     }
 
-    /* 引脚不在 PWM 功能上时，PWM 输出没有意义，直接禁用 */
+    /* 引脚不在 PWM 功能上时，PWM 输出没有意义，直接禁用。
+     * PLC 持有 Y4 时同样禁用，避免两个所有者写同一个 enable。 */
     if (pwm_enable_sw) {
-        if (mux == RMIO_FUNC_PWM0_CH1) {
+        if (mux == RMIO_FUNC_PWM0_CH1 && !pwm_plc_locked) {
             lv_obj_clear_state(pwm_enable_sw, LV_STATE_DISABLED);
         } else {
             lv_obj_add_state(pwm_enable_sw, LV_STATE_DISABLED);
-            lv_obj_clear_state(pwm_enable_sw, LV_STATE_CHECKED);
+            if (mux != RMIO_FUNC_PWM0_CH1)
+                lv_obj_clear_state(pwm_enable_sw, LV_STATE_CHECKED);
         }
     }
 
@@ -280,6 +289,99 @@ static void pwm_ui_sync_state(void) {
 static void pwm_pinmux_poll_timer_cb(lv_timer_t *timer) {
     (void)timer;
     pwm_ui_sync_state();
+}
+
+/* ==========================================
+ * PLC (Y4) 所有权
+ * ========================================== */
+
+/* 读 enable，返回 1/0/-1。界面和 PLC 都以实际寄存器为准，不靠缓存。 */
+static int pwm_read_enable(void) {
+    char path[PATH_MAX];
+    int length;
+
+    if (!pwm_ready)
+        return -1;
+    length = snprintf(path, sizeof(path), "%s/enable", pwm_channel_path);
+    if (length < 0 || (size_t)length >= sizeof(path))
+        return -1;
+
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    char value[16];
+    ssize_t got = read(fd, value, sizeof(value) - 1);
+    int saved_errno = errno;
+    close(fd);
+    if (got <= 0) {
+        errno = saved_errno;
+        return -1;
+    }
+    value[got] = '\0';
+    return value[0] == '1' ? 1 : 0;
+}
+
+uint8_t pwm_output_get(void) {
+    int on = pwm_read_enable();
+    return on > 0 ? 1u : 0u;
+}
+
+/*
+ * 只切 enable，不碰 pinmux：Y4 的语义是"让 PWM 输出生效"，
+ * 引脚归属仍由 PWM 页显式选择。
+ *
+ * rockchip-pwm 驱动在 enable 时会重新 claim pin1 并把复用设回 PWM0_CH1，
+ * 因此这里在读回 mux 之前不要求它已经是 PWM —— 打开时反而会顺手纠正。
+ * 关闭时不回滚复用，避免 RUN/STOP 反复切 pin。
+ */
+int pwm_output_set(int on) {
+    if (!pwm_ready)
+        return -1;
+
+    if (on) {
+        if (write_pwm_attr("enable", "1") != 0)
+            return -1;
+    } else {
+        if (write_pwm_attr("enable", "0") != 0)
+            return -1;
+    }
+
+    int got = pwm_read_enable();
+    if (got != (on ? 1 : 0)) {
+        fprintf(stderr, "❌ PWM enable 回读不一致: 期望 %d, 实际 %d\n",
+                on ? 1 : 0, got);
+        return -1;
+    }
+
+    /* 让 PWM 页的开关跟着 PLC 的写入走 */
+    if (pwm_enable_sw) {
+        pwm_ui_syncing = 1;
+        if (on)
+            lv_obj_add_state(pwm_enable_sw, LV_STATE_CHECKED);
+        else
+            lv_obj_clear_state(pwm_enable_sw, LV_STATE_CHECKED);
+        pwm_ui_syncing = 0;
+    }
+    return 0;
+}
+
+void pwm_ui_set_locked(int locked) {
+    pwm_plc_locked = locked ? 1 : 0;
+
+    if (!pwm_enable_sw)
+        return;
+
+    pwm_ui_syncing = 1;
+    if (pwm_plc_locked) {
+        lv_obj_add_state(pwm_enable_sw, LV_STATE_DISABLED);
+    } else {
+        /* 解锁后由 pinmux 状态决定是否可点 */
+        pwm_mux_cache = -2;
+    }
+    pwm_ui_syncing = 0;
+
+    if (!pwm_plc_locked)
+        pwm_ui_sync_state();
 }
 
 // 初始化 PWM 底层硬件
@@ -367,6 +469,20 @@ static void switch_pwm_event_cb(lv_event_t * e) {
         return;
 
     lv_obj_t * sw = lv_event_get_target(e);
+
+    /* PLC 运行时 Y4 是这个使能的唯一所有者，界面上任何点击都不生效。
+     * 只靠 LV_STATE_DISABLED 不够：触摸事件仍可能进来。 */
+    if (pwm_plc_locked) {
+        printf("⚠️ PLC 正在运行，Y4 持有 PWM 使能\n");
+        pwm_ui_syncing = 1;
+        if (pwm_read_enable() > 0)
+            lv_obj_add_state(sw, LV_STATE_CHECKED);
+        else
+            lv_obj_clear_state(sw, LV_STATE_CHECKED);
+        pwm_ui_syncing = 0;
+        return;
+    }
+
     if (lv_obj_has_state(sw, LV_STATE_CHECKED)) {
         /* PWM 驱动在 enable 时会重新 claim pin1，所以必须先确认复用还在 PWM 上 */
         if (pwm_pin_read_mux() != RMIO_FUNC_PWM0_CH1) {

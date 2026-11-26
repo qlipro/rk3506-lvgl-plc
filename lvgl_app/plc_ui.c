@@ -1,10 +1,14 @@
 #include "plc_ui.h"
 
+#include "my_pwm.h"
 #include "plc/plc.h"
 #include "plc/plc_runtime.h"
 #include "plc/plc_program.h"
 #include "plc/plc_layout.h"
 #include "plc/plc_store.h"
+#include "plc/plc_io_map.h"
+#include "plc/plc_io_rmio.h"
+#include "plc/plc_io_gpiod.h"
 
 #include <stdarg.h>
 #include <stdint.h>
@@ -159,11 +163,22 @@ static uint32_t g_time_edit_backup;
 #define TON_TIME_MAX_MS 2147483647ul
 
 static PlcService *g_service;
+static PlcIoGpiod *g_gpiod;
+static PlcIoMap g_io_map;
+static int g_io_bound;
 static PlcSnapshot g_snapshot;
 static int g_running;
 static uint64_t g_scan_count;
 static lv_timer_t *g_sim_timer;
 static plc_ui_back_cb_t g_back_cb;
+
+/*
+ * Y4 is not a GPIO of its own: the expansion header reserved RM_IO1 for it,
+ * and the only way to make that pin an output is the PWM0_CH1 enable bit.
+ * The UI therefore mirrors Y4 onto the PWM enable and never touches pinmux;
+ * -1 means "not pushed yet", so the first scan after RUN always syncs.
+ */
+static int g_y4_applied = -1;
 
 static PlcStorePaths g_store_paths;
 static char g_project_name[PLC_PROJECT_NAME_MAX];
@@ -221,6 +236,7 @@ static void br_smoke_cb(lv_timer_t *timer);
 static void render_smoke_cb(lv_timer_t *timer);
 static void time_smoke_cb(lv_timer_t *timer);
 static void blank_smoke_cb(lv_timer_t *timer);
+static void plc_ui_selftest_schedule(void);
 
 static void set_status(const char *fmt, ...)
 {
@@ -1684,13 +1700,112 @@ static void refresh_from_snapshot(void)
     update_monitor();
 }
 
+/* ---------- real GPIO I/O binding ---------- */
+
+#define PLC_IO_DEFAULT_DIR "/userdata/plc"
+
+/* Load <PLC_IO_DIR>/io_map.json. Returns 0 on success. */
+static int load_io_map(PlcIoMap *map)
+{
+    char path[256];
+    char buffer[PLC_IO_JSON_BUFFER_SIZE];
+    const char *dir = getenv("PLC_IO_DIR");
+    PlcDiagnostic diag;
+    FILE *fp;
+    size_t got;
+
+    if (dir == NULL || dir[0] == '\0') {
+        dir = PLC_IO_DEFAULT_DIR;
+    }
+    (void)snprintf(path, sizeof(path), "%s/io_map.json", dir);
+    fp = fopen(path, "r");
+    if (fp == NULL) {
+        return -1;
+    }
+    got = fread(buffer, 1u, sizeof(buffer) - 1u, fp);
+    fclose(fp);
+    buffer[got] = '\0';
+    plc_io_map_init(map);
+    return plc_io_map_from_json(map, buffer, &diag) == PLC_OK ? 0 : -1;
+}
+
+/* Release the driver. Safe to call when nothing is bound. clear_io() takes
+ * the service lock, so the scan thread can no longer reach the driver before
+ * we free it. */
+static void unbind_hardware_io(void)
+{
+    if (g_service != NULL) {
+        plc_service_clear_io(g_service);
+    }
+    g_io_bound = 0;
+    if (g_gpiod != NULL) {
+        plc_io_gpiod_destroy(g_gpiod);
+        g_gpiod = NULL;
+    }
+}
+
+/* Bind the saved map and a libgpiod driver for one RUN.
+ * Returns 1 when real GPIO is owned, 0 when there is no saved map, -1 when
+ * the pins cannot be claimed (busy, wrong chip, ...). */
+static int bind_hardware_io(void)
+{
+    PlcIoMap map;
+    PlcIoDriver driver;
+
+    if (g_service == NULL) {
+        return 0;
+    }
+    unbind_hardware_io();
+    if (load_io_map(&map) != 0) {
+        return 0;
+    }
+    /* Route PWM assignments before claiming the rest as GPIO. */
+    (void)plc_io_rmio_apply(&map);
+    g_gpiod = plc_io_gpiod_create(&map);
+    if (g_gpiod == NULL) {
+        return -1;
+    }
+    driver = plc_io_gpiod_driver(g_gpiod);
+    if (plc_service_set_io(g_service, &map, &driver) != PLC_OK) {
+        plc_io_gpiod_destroy(g_gpiod);
+        g_gpiod = NULL;
+        return -1;
+    }
+    g_io_map = map;
+    g_io_bound = 1;
+    return 1;
+}
+
+/* Y4 is a plain GPIO output only when the map assigns it a GPIO function;
+ * otherwise the PWM enable bridge below owns it. */
+static int y4_is_gpio_mapped(void)
+{
+    const PlcIoAssignment *assign;
+    const PlcIoFunctionDef *fn;
+
+    if (!g_io_bound) {
+        return 0;
+    }
+    assign = &g_io_map.slots[PLC_IO_SLOT_Y4];
+    if (assign->kind == PLC_IO_KIND_NONE || assign->pin < 0) {
+        return 0;
+    }
+    fn = plc_io_function_at(assign->func);
+    return fn != NULL && fn->function_id == PLC_IO_FUNC_ID_GPIO;
+}
+
 static void stop_plc(void)
 {
     if (g_service != NULL) {
         (void)plc_service_command(g_service, PLC_CMD_STOP);
     }
+    unbind_hardware_io();
     g_running = 0;
     g_scan_count = 0;
+    /* Hand the pin back to the PWM page before the user can reach it. */
+    (void)pwm_output_set(0);
+    g_y4_applied = -1;
+    pwm_ui_set_locked(0);
     set_run_button(0);
     refresh_all_cells();
     update_monitor();
@@ -1709,9 +1824,30 @@ static void sim_timer_cb(lv_timer_t *timer)
 
     if (g_snapshot.fault) {
         g_running = 0;
+        if (g_y4_applied != 0) {
+            (void)pwm_output_set(0);
+            g_y4_applied = 0;
+        }
+        unbind_hardware_io();
+        pwm_ui_set_locked(0);
         set_run_button(0);
         set_status("FAULT L%u: %s", (unsigned)g_snapshot.fault_diag.line,
                    g_snapshot.fault_diag.message);
+        return;
+    }
+
+    /* Y4 drives the PWM enable, so the write happens only on a real edge:
+     * hammering sysfs every 50 ms would also re-claim the pin each scan.
+     * When the I/O map owns Y4 as a GPIO output, gpiod writes it instead. */
+    if (g_running && !y4_is_gpio_mapped()) {
+        int y4 = g_snapshot.y[4] != 0u ? 1 : 0;
+
+        if (y4 != g_y4_applied) {
+            if (pwm_output_set(y4) != 0) {
+                set_status("Y4: PWM enable write failed (mux not on PWM0_CH1?)");
+            }
+            g_y4_applied = y4;
+        }
     }
 }
 
@@ -2337,6 +2473,7 @@ static void start_plc(void)
     PlcProgram program;
     PlcProject project;
     PlcDiagnostic diag;
+    int io_bound;
 
     memset(&project, 0, sizeof(project));
     project_build_from_rungs(&project);
@@ -2357,17 +2494,36 @@ static void start_plc(void)
         return;
     }
 
+    /* Bind real GPIO before START so the first scan already drives it. */
+    io_bound = bind_hardware_io();
+
     (void)plc_service_set_program(g_service, &program);
     if (plc_service_command(g_service, PLC_CMD_START) != PLC_OK) {
+        unbind_hardware_io();
         set_status("RUN command failed");
         return;
     }
 
     sync_inputs_to_service();
     g_running = 1;
+    /* Y4 owns the PWM enable while running, unless the I/O map already gives
+     * it a plain GPIO pin. Lock the PWM page so the two never race. */
+    if (io_bound == 1 && y4_is_gpio_mapped()) {
+        pwm_ui_set_locked(0);
+    } else {
+        pwm_ui_set_locked(1);
+        g_y4_applied = -1;
+    }
     set_run_button(1);
-    set_status("RUN - %u instructions, scan thread",
-               (unsigned)program.count);
+    if (io_bound == 1) {
+        set_status("RUN - %u instructions, real I/O", (unsigned)program.count);
+    } else if (io_bound == 0) {
+        set_status("RUN - %u instructions, SIM (no io_map)",
+                   (unsigned)program.count);
+    } else {
+        set_status("RUN - %u instructions, SIM (GPIO claim failed)",
+                   (unsigned)program.count);
+    }
     /* The snapshot may not have caught the START yet; paint with the RUN state
      * and let the periodic refresh confirm it. */
     refresh_from_snapshot();
@@ -3144,33 +3300,80 @@ void create_plc_screen(lv_obj_t *parent, plc_ui_back_cb_t back_cb)
      * the ladder, LOAD, and report through the status bar. It drives the same
      * callbacks the buttons use, so the textarea -> filename path is covered
      * without a touch event. */
-    if (getenv("PLC_UI_PROJECT_SMOKE") != NULL) {
-        lv_timer_create(project_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_PAR_SMOKE") != NULL) {
-        lv_timer_create(par_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_DIR_SMOKE") != NULL) {
-        lv_timer_create(dir_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_INS_SMOKE") != NULL) {
-        lv_timer_create(ins_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_BR_SMOKE") != NULL) {
-        lv_timer_create(br_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_TIME_SMOKE") != NULL) {
-        lv_timer_create(time_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_RENDER_SMOKE") != NULL) {
-        lv_timer_create(render_smoke_cb, 400, NULL);
-    }
-    if (getenv("PLC_UI_BLANK_SMOKE") != NULL) {
-        lv_timer_create(blank_smoke_cb, 400, NULL);
-    }
+    plc_ui_selftest_schedule();
 }
 
 /* ---------- smoke tests ---------- */
+
+/*
+ * Bench self-tests.
+ *
+ * Each case is one scenario with its own driver. Adding a case means adding a
+ * row here, not another environment variable and another `if (getenv(...))`:
+ * `PLC_UI_SELFTEST=all` runs the table, and `PLC_UI_SELFTEST=<tag>` runs one
+ * entry. The old per-case variables still work so existing scripts and notes
+ * keep functioning.
+ *
+ * A case belongs on the bench only when it cannot be checked without LVGL:
+ * everything else is cheaper and more reliable as a host test.
+ */
+typedef struct {
+    const char *tag;          /* selector for PLC_UI_SELFTEST */
+    const char *legacy_env;   /* the per-case variable this used to need */
+    lv_timer_cb_t driver;
+} PlcSmokeCase;
+
+static const PlcSmokeCase k_smoke_cases[] = {
+    {"project", "PLC_UI_PROJECT_SMOKE", project_smoke_cb},
+    {"par", "PLC_UI_PAR_SMOKE", par_smoke_cb},
+    {"dir", "PLC_UI_DIR_SMOKE", dir_smoke_cb},
+    {"ins", "PLC_UI_INS_SMOKE", ins_smoke_cb},
+    {"br", "PLC_UI_BR_SMOKE", br_smoke_cb},
+    {"time", "PLC_UI_TIME_SMOKE", time_smoke_cb},
+    {"render", "PLC_UI_RENDER_SMOKE", render_smoke_cb},
+    {"blank", "PLC_UI_BLANK_SMOKE", blank_smoke_cb},
+};
+
+/* Start one case: `selector` is either a tag or "all". Returns the number of
+ * cases started, so a typo shows up as zero instead of silence. */
+static int plc_ui_selftest_start(const char *selector)
+{
+    size_t i;
+    int started = 0;
+
+    if (selector == NULL || selector[0] == '\0') {
+        return 0;
+    }
+    for (i = 0; i < sizeof(k_smoke_cases) / sizeof(k_smoke_cases[0]); ++i) {
+        const PlcSmokeCase *entry = &k_smoke_cases[i];
+
+        if (strcmp(selector, "all") == 0 || strcmp(selector, entry->tag) == 0) {
+            (void)lv_timer_create(entry->driver, 400, NULL);
+            ++started;
+        }
+    }
+    return started;
+}
+
+/* Wire the bench hooks. Called once after the screen is built. */
+static void plc_ui_selftest_schedule(void)
+{
+    size_t i;
+    const char *selector = getenv("PLC_UI_SELFTEST");
+
+    if (selector != NULL) {
+        if (plc_ui_selftest_start(selector) == 0) {
+            set_status("SELFTEST: unknown case '%s'", selector);
+        }
+        return;
+    }
+    /* Legacy per-case variables keep working. */
+    for (i = 0; i < sizeof(k_smoke_cases) / sizeof(k_smoke_cases[0]); ++i) {
+        if (getenv(k_smoke_cases[i].legacy_env) != NULL) {
+            (void)lv_timer_create(k_smoke_cases[i].driver, 400, NULL);
+        }
+    }
+}
 
 static int smoke_root(int rung)
 {
@@ -3814,6 +4017,10 @@ static void blank_smoke_cb(lv_timer_t *timer)
 void plc_ui_shutdown(void)
 {
     g_running = 0;
+    /* Y4 must not stay enabled after the ladder editor is gone. */
+    (void)pwm_output_set(0);
+    pwm_ui_set_locked(0);
+    unbind_hardware_io();
     if (g_sim_timer != NULL) {
         lv_timer_delete(g_sim_timer);
         g_sim_timer = NULL;

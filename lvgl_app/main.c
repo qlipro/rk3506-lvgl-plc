@@ -15,6 +15,7 @@
 #include "setting.h"
 #include "my_serial.h"
 #include "plc_ui.h"
+#include "plc_io_ui.h"
 
 static int quit = 0;
 static void sig_handler(int sig) { quit = 1; }
@@ -27,6 +28,7 @@ lv_obj_t * screen_func;
 lv_obj_t * screen_serial;
 lv_obj_t * screen_sysinfo;
 lv_obj_t * screen_plc;
+lv_obj_t * screen_plc_io;
 lv_obj_t * sysinfo_label;
 
 /* ==========================================
@@ -41,6 +43,7 @@ static void my_cb(lv_event_t *e)
         case 2: lv_scr_load(screen_serial);   break;
         case 3: lv_scr_load(screen_sysinfo);  break;
         case 4: lv_scr_load(screen_plc);      break;
+        case 5: lv_scr_load(screen_plc_io);   break;
         default: break;
     }
 }
@@ -125,10 +128,10 @@ void create_home_screen(void) {
     lv_obj_set_style_pad_gap(btn_box, 20, 0);
 
 
-    const char *names[] = {"setting", "function", "serial", "sysinfo", "plc"};
-    lv_obj_t *btns[5];
+    const char *names[] = {"setting", "function", "serial", "sysinfo", "plc", "plc io"};
+    lv_obj_t *btns[6];
 
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         btns[i] = lv_btn_create(btn_box);
         lv_obj_set_size(btns[i], 120, 60);
 
@@ -158,6 +161,10 @@ void create_serial_screen_obj(void) {
 void create_plc_screen_obj(void) {
     screen_plc = lv_obj_create(NULL);
     create_plc_screen(screen_plc, go_to_home_void_cb);
+}
+
+void create_plc_io_screen_obj(void) {
+    screen_plc_io = plc_io_create_screen(go_to_home_void_cb);
 }
 
 void create_sysinfo_screen(void) {
@@ -226,6 +233,7 @@ int main(int argc, char **argv) {
     create_serial_screen_obj();
     create_sysinfo_screen();
     create_plc_screen_obj();
+    create_plc_io_screen_obj();
     setting_init(lv_display_get_default(), sysinfo_timer);
     screen_settings = setting_create_screen(go_to_home_cb);
 

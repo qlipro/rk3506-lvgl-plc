@@ -2,6 +2,7 @@
 #define PLC_RUNTIME_H
 
 #include "plc.h"
+#include "plc_io_hw.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -74,6 +75,21 @@ PlcStatus plc_service_command(PlcService *service, PlcCommand command);
 /* Publish the input image (X bits) for the next scan. */
 void plc_service_set_inputs(PlcService *service, const uint8_t *x,
                             size_t count);
+
+/*
+ * Bind real GPIO I/O. The scan thread then reads the mapped X pins into the
+ * input image and writes the mapped Y pins after each scan; STOP, a fault and
+ * thread shutdown drive every mapped output low first.
+ *
+ * The service copies the map and the driver struct, but not whatever `ctx`
+ * points to: the caller keeps the driver context alive until it calls
+ * plc_service_clear_io() and destroys it.
+ */
+PlcStatus plc_service_set_io(PlcService *service, const PlcIoMap *map,
+                             const PlcIoDriver *driver);
+
+/* Drive mapped outputs low and stop using the driver. */
+void plc_service_clear_io(PlcService *service);
 
 /* Copy the latest snapshot. Safe to call from the UI thread. */
 void plc_service_get_snapshot(PlcService *service, PlcSnapshot *out);

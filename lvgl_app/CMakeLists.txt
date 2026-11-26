@@ -22,7 +22,7 @@ add_definitions(-DUSE_RKADK=1)
 add_definitions(-DUSE_EVDEV=1)
 
 # 4. 添加源码（加入 evdev.c）
-add_executable(my_lvgl_app main.c lv_port_disp.c lv_port_indev.c evdev.c my_pwm.c setting.c my_serial.c plc_ui.c plc/plc_il.c plc/plc_vm.c plc/plc_runtime.c plc/plc_json.c plc/plc_program.c plc/plc_compile.c plc/plc_layout.c plc/plc_store.c)
+add_executable(my_lvgl_app main.c lv_port_disp.c lv_port_indev.c evdev.c my_pwm.c setting.c my_serial.c plc_ui.c plc_io_ui.c plc/plc_il.c plc/plc_vm.c plc/plc_runtime.c plc/plc_json.c plc/plc_program.c plc/plc_compile.c plc/plc_layout.c plc/plc_store.c plc/plc_io_map.c plc/plc_io_hw.c plc/plc_io_gpiod.c plc/plc_io_rmio.c)
 
 # 5. 链接 LVGL 库
 # 设置 SDK target 目录下所有的库路径
@@ -42,4 +42,5 @@ target_link_libraries(my_lvgl_app
     m
     freetype
     dl
+    gpiod
 )

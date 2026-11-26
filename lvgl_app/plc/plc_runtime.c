@@ -9,6 +9,7 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -54,6 +55,11 @@ struct PlcService {
     PlcDiagnostic fault_diag;
     uint64_t next_deadline_ns;
     uint64_t last_scan_ms;
+
+    /* Bound GPIO I/O, valid only while io_valid is set. */
+    int io_valid;
+    PlcIoMap io_map;
+    PlcIoDriver io_driver;
 
     pthread_t thread;
     pthread_mutex_t lock;
@@ -123,6 +129,25 @@ static void clear_fault(PlcService *service)
     service->fault_diag.status = PLC_OK;
     service->fault_diag.line = 0;
     service->fault_diag.message[0] = '\0';
+}
+
+/* Stop on an I/O failure with a readable reason. */
+static void service_fault(PlcService *service, const char *message)
+{
+    service->running = 0;
+    service->fault = 1;
+    service->fault_diag.status = PLC_ERR_LOGIC;
+    service->fault_diag.line = 0;
+    (void)snprintf(service->fault_diag.message,
+                   sizeof(service->fault_diag.message), "%s", message);
+}
+
+/* Drive every mapped output physically low; no-op without bound I/O. */
+static void service_safe_off(PlcService *service)
+{
+    if (service->io_valid) {
+        (void)plc_io_hw_safe_off(&service->io_map, &service->io_driver);
+    }
 }
 
 PlcService *plc_service_create(uint32_t scan_ms)
@@ -253,6 +278,37 @@ void plc_service_set_inputs(PlcService *service, const uint8_t *x,
     pthread_mutex_unlock(&service->lock);
 }
 
+PlcStatus plc_service_set_io(PlcService *service, const PlcIoMap *map,
+                             const PlcIoDriver *driver)
+{
+    if (service == NULL || map == NULL || driver == NULL) {
+        return PLC_ERR_ARGUMENT;
+    }
+    if (driver->read_line == NULL || driver->write_line == NULL) {
+        return PLC_ERR_ARGUMENT;
+    }
+    pthread_mutex_lock(&service->lock);
+    service->io_map = *map;
+    service->io_driver = *driver;
+    service->io_valid = 1;
+    pthread_mutex_unlock(&service->lock);
+    return PLC_OK;
+}
+
+void plc_service_clear_io(PlcService *service)
+{
+    if (service == NULL) {
+        return;
+    }
+    pthread_mutex_lock(&service->lock);
+    service_safe_off(service);
+    service->io_valid = 0;
+    service->io_driver.read_line = NULL;
+    service->io_driver.write_line = NULL;
+    service->io_driver.ctx = NULL;
+    pthread_mutex_unlock(&service->lock);
+}
+
 void plc_service_get_snapshot(PlcService *service, PlcSnapshot *out)
 {
     if (service == NULL || out == NULL) {
@@ -285,6 +341,7 @@ static void *scan_thread_main(void *arg)
         pthread_mutex_lock(&service->lock);
 
         if (service->thread_stop) {
+            service_safe_off(service);
             pthread_mutex_unlock(&service->lock);
             break;
         }
@@ -313,6 +370,7 @@ static void *scan_thread_main(void *arg)
                 service->next_deadline_ns = 0;
             } else if (command == PLC_CMD_STOP) {
                 service->running = 0;
+                service_safe_off(service);
                 plc_memory_init(&service->memory);
                 clear_fault(service);
                 service->stats.scan_count = 0;
@@ -332,39 +390,64 @@ static void *scan_thread_main(void *arg)
             uint64_t exec_end_ns;
             uint32_t exec_us;
             PlcStatus status;
+            int io_ok = 1;
 
-            /* Commit the input image, then run one scan. */
+            /* Commit the input image, then let bound hardware override the
+             * mapped X bits; unmapped bits keep the UI's SIM value. */
             memcpy(service->memory.x, service->input_x,
                    sizeof(service->memory.x));
+            if (service->io_valid &&
+                plc_io_hw_read_inputs(&service->io_map, &service->io_driver,
+                                      service->memory.x, PLC_X_COUNT) != 0) {
+                io_ok = 0;
+            }
 
-            now_ms = monotonic_ms();
-            exec_start_ns = monotonic_ns();
-            status = plc_scan(&service->program, &service->memory,
-                              &service->runtime, now_ms, &diag);
-            exec_end_ns = monotonic_ns();
-
-            if (status != PLC_OK) {
-                service->running = 0;
-                service->fault = 1;
-                service->fault_diag = diag;
-                /* Safe state: clear the output image. */
+            if (!io_ok) {
+                service_fault(service, "GPIO input read failed");
+                service_safe_off(service);
                 plc_memory_init(&service->memory);
             } else {
-                service->stats.scan_count++;
-                exec_us = (uint32_t)((exec_end_ns - exec_start_ns) / 1000ULL);
-                service->stats.last_exec_us = exec_us;
-                if (exec_us > service->stats.max_exec_us) {
-                    service->stats.max_exec_us = exec_us;
-                }
-                if (service->last_scan_ms != 0u) {
-                    uint64_t period = now_ms - service->last_scan_ms;
+                now_ms = monotonic_ms();
+                exec_start_ns = monotonic_ns();
+                status = plc_scan(&service->program, &service->memory,
+                                  &service->runtime, now_ms, &diag);
+                exec_end_ns = monotonic_ns();
 
-                    service->stats.last_period_ms = (uint32_t)period;
-                    if (period > service->stats.max_period_ms) {
-                        service->stats.max_period_ms = (uint32_t)period;
+                if (status != PLC_OK) {
+                    service->running = 0;
+                    service->fault = 1;
+                    service->fault_diag = diag;
+                    /* Safe state: outputs low, then clear the image. */
+                    service_safe_off(service);
+                    plc_memory_init(&service->memory);
+                } else {
+                    service->stats.scan_count++;
+                    exec_us =
+                        (uint32_t)((exec_end_ns - exec_start_ns) / 1000ULL);
+                    service->stats.last_exec_us = exec_us;
+                    if (exec_us > service->stats.max_exec_us) {
+                        service->stats.max_exec_us = exec_us;
+                    }
+                    if (service->last_scan_ms != 0u) {
+                        uint64_t period = now_ms - service->last_scan_ms;
+
+                        service->stats.last_period_ms = (uint32_t)period;
+                        if (period > service->stats.max_period_ms) {
+                            service->stats.max_period_ms = (uint32_t)period;
+                        }
+                    }
+                    service->last_scan_ms = now_ms;
+
+                    if (service->io_valid &&
+                        plc_io_hw_write_outputs(&service->io_map,
+                                                &service->io_driver,
+                                                service->memory.y,
+                                                PLC_Y_COUNT) != 0) {
+                        service_fault(service, "GPIO output write failed");
+                        service_safe_off(service);
+                        plc_memory_init(&service->memory);
                     }
                 }
-                service->last_scan_ms = now_ms;
             }
         }
 

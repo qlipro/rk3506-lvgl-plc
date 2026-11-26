@@ -30,6 +30,70 @@ static void set_inputs(PlcService *service, uint8_t x0, uint8_t x1)
     plc_service_set_inputs(service, x, sizeof(x));
 }
 
+/* ---------- fake GPIO driver ---------- */
+
+#define FAKE_MAX_LINES 8
+
+typedef struct {
+    int chip;
+    int line;
+    int value;
+    int writes;
+} FakeLine;
+
+static FakeLine g_fake[FAKE_MAX_LINES];
+static int g_fake_count;
+
+static void fake_reset(void)
+{
+    memset(g_fake, 0, sizeof(g_fake));
+    g_fake_count = 0;
+}
+
+static FakeLine *fake_line(int chip, int line)
+{
+    int i;
+
+    for (i = 0; i < g_fake_count; ++i) {
+        if (g_fake[i].chip == chip && g_fake[i].line == line) {
+            return &g_fake[i];
+        }
+    }
+    if (g_fake_count >= FAKE_MAX_LINES) {
+        return NULL;
+    }
+    g_fake[g_fake_count].chip = chip;
+    g_fake[g_fake_count].line = line;
+    g_fake[g_fake_count].value = 0;
+    g_fake[g_fake_count].writes = 0;
+    return &g_fake[g_fake_count++];
+}
+
+static int fake_read(void *ctx, int chip, int line, int *value)
+{
+    FakeLine *entry = fake_line(chip, line);
+
+    (void)ctx;
+    if (entry == NULL) {
+        return -1;
+    }
+    *value = entry->value;
+    return 0;
+}
+
+static int fake_write(void *ctx, int chip, int line, int value)
+{
+    FakeLine *entry = fake_line(chip, line);
+
+    (void)ctx;
+    if (entry == NULL) {
+        return -1;
+    }
+    entry->value = value;
+    entry->writes++;
+    return 0;
+}
+
 static void test_scan_thread_start_stop(void)
 {
     PlcService *service = plc_service_create(10u);
@@ -266,6 +330,131 @@ static void test_timer_countdown_in_snapshot(void)
     plc_service_destroy(service);
 }
 
+/* Hardware I/O must feed the scan image: X comes from the driver, Y is written
+ * back with invert applied, and STOP forces the pins low. */
+static void test_hardware_io_maps_and_inverts(void)
+{
+    PlcService *service = plc_service_create(10u);
+    PlcProgram program;
+    PlcDiagnostic diag;
+    PlcIoMap map;
+    PlcIoDriver driver = {NULL, fake_read, fake_write};
+    const PlcIoPinDef *x0_def;
+    const PlcIoPinDef *y0_def;
+    const PlcIoPinDef *y1_def;
+    FakeLine *line;
+    int x0 = plc_io_pin_index_by_name("GPIO0_A0");
+    int y0 = plc_io_pin_index_by_name("GPIO0_A3");
+    int y1 = plc_io_pin_index_by_name("GPIO0_A6");
+
+    CHECK(service != NULL);
+    CHECK(x0 >= 0 && y0 >= 0 && y1 >= 0);
+    if (x0 < 0 || y0 < 0 || y1 < 0) {
+        plc_service_destroy(service);
+        return;
+    }
+    x0_def = plc_io_pin_at(x0);
+    y0_def = plc_io_pin_at(y0);
+    y1_def = plc_io_pin_at(y1);
+
+    fake_reset();
+    line = fake_line(x0_def->chip, x0_def->line);
+    CHECK(line != NULL);
+    if (line != NULL) {
+        line->value = 1; /* X0 reads high from hardware */
+    }
+
+    plc_io_map_init(&map);
+    CHECK(plc_io_map_set(&map, PLC_IO_SLOT_X0, x0, -1, &diag) == PLC_OK);
+    CHECK(plc_io_map_set(&map, PLC_IO_SLOT_Y0, y0, -1, &diag) == PLC_OK);
+    CHECK(plc_io_map_set(&map, PLC_IO_SLOT_Y1, y1, -1, &diag) == PLC_OK);
+    map.slots[PLC_IO_SLOT_Y1].invert = 1u;
+
+    CHECK(plc_program_parse(&program, "LD X0\nOUT Y0\nLD X0\nOUT Y1\n",
+                            &diag) == PLC_OK);
+    CHECK(plc_service_set_program(service, &program) == PLC_OK);
+    CHECK(plc_service_set_io(service, &map, &driver) == PLC_OK);
+    CHECK(plc_service_start_thread(service) == PLC_OK);
+    CHECK(plc_service_command(service, PLC_CMD_START) == PLC_OK);
+
+    usleep(80000);
+
+    line = fake_line(y0_def->chip, y0_def->line);
+    CHECK(line != NULL);
+    CHECK(line->writes > 0);
+    CHECK(line->value == 1); /* Y0 on, not inverted */
+
+    line = fake_line(y1_def->chip, y1_def->line);
+    CHECK(line != NULL);
+    CHECK(line->writes > 0);
+    CHECK(line->value == 0); /* Y1 on but inverted */
+
+    /* STOP drives every mapped output low. */
+    CHECK(plc_service_command(service, PLC_CMD_STOP) == PLC_OK);
+    usleep(40000);
+    line = fake_line(y0_def->chip, y0_def->line);
+    CHECK(line != NULL);
+    CHECK(line->value == 0);
+    line = fake_line(y1_def->chip, y1_def->line);
+    CHECK(line != NULL);
+    CHECK(line->value == 0);
+
+    plc_service_clear_io(service);
+    CHECK(plc_service_stop_thread(service) == PLC_OK);
+    plc_service_destroy(service);
+}
+
+/* Detaching the driver must not leave an output energised. */
+static void test_clear_io_safe_offs(void)
+{
+    PlcService *service = plc_service_create(10u);
+    PlcProgram program;
+    PlcDiagnostic diag;
+    PlcIoMap map;
+    PlcIoDriver driver = {NULL, fake_read, fake_write};
+    const PlcIoPinDef *y2_def;
+    FakeLine *line;
+    int y2 = plc_io_pin_index_by_name("GPIO0_B5");
+
+    CHECK(service != NULL);
+    CHECK(y2 >= 0);
+    if (y2 < 0) {
+        plc_service_destroy(service);
+        return;
+    }
+    y2_def = plc_io_pin_at(y2);
+
+    fake_reset();
+    plc_io_map_init(&map);
+    CHECK(plc_io_map_set(&map, PLC_IO_SLOT_Y2, y2, -1, &diag) == PLC_OK);
+
+    /* M8000 is always on, so Y2 is forced on every scan. */
+    CHECK(plc_program_parse(&program, "LD M8000\nOUT Y2\n", &diag) == PLC_OK);
+    CHECK(plc_service_set_program(service, &program) == PLC_OK);
+    CHECK(plc_service_set_io(service, &map, &driver) == PLC_OK);
+    CHECK(plc_service_start_thread(service) == PLC_OK);
+    CHECK(plc_service_command(service, PLC_CMD_START) == PLC_OK);
+
+    usleep(60000);
+    line = fake_line(y2_def->chip, y2_def->line);
+    CHECK(line != NULL);
+    if (line != NULL) {
+        CHECK(line->value == 1);
+    }
+
+    plc_service_clear_io(service);
+    line = fake_line(y2_def->chip, y2_def->line);
+    CHECK(line != NULL);
+    if (line != NULL) {
+        CHECK(line->value == 0);
+    }
+
+    CHECK(plc_service_command(service, PLC_CMD_STOP) == PLC_OK);
+    usleep(30000);
+    CHECK(plc_service_stop_thread(service) == PLC_OK);
+    plc_service_destroy(service);
+}
+
 int main(void)
 {
     test_scan_thread_start_stop();
@@ -273,6 +462,8 @@ int main(void)
     test_timer_countdown_in_snapshot();
     test_program_replaced_before_start();
     test_scan_period_is_respected();
+    test_hardware_io_maps_and_inverts();
+    test_clear_io_safe_offs();
 
     if (g_failures != 0) {
         fprintf(stderr, "%d scan-thread test(s) failed\n", g_failures);
