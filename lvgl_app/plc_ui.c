@@ -204,6 +204,7 @@ static void stop_plc(void);
 static void sync_inputs_to_service(void);
 static void refresh_from_snapshot(void);
 static void refresh_project_dropdown(void);
+static void project_dropdown_open_cb(lv_event_t *event);
 static void project_save(void);
 static void project_load(void);
 static void project_delete(void);
@@ -2863,6 +2864,24 @@ static void project_new_cb(lv_event_t *event)
     set_status("New project: type a name, then SAVE");
 }
 
+/*
+ * Rescan the project directory every time the list is about to open.
+ *
+ * The list used to be filled once at startup, so a project saved from another
+ * session (or a /userdata mount that finished late) never showed up. Clicking
+ * refreshes it, which is also before LVGL builds the popup, so the entries the
+ * user sees are always the current ones.
+ *
+ * The name must be preserved: refresh_project_dropdown() re-selects the active
+ * project by name, and clobbering it here would reset the Open selection to
+ * the first entry mid-session.
+ */
+static void project_dropdown_open_cb(lv_event_t *event)
+{
+    (void)event;
+    refresh_project_dropdown();
+}
+
 static void project_selected_cb(lv_event_t *event)
 {
     uint32_t selected;
@@ -3058,6 +3077,8 @@ static void create_ladder_canvas(lv_obj_t *parent)
                                    &lv_font_montserrat_14, 0);
         lv_obj_add_event_cb(g_project_dropdown, project_selected_cb,
                             LV_EVENT_VALUE_CHANGED, NULL);
+        lv_obj_add_event_cb(g_project_dropdown, project_dropdown_open_cb,
+                            LV_EVENT_CLICKED, NULL);
 
         /* Editable name: type a new project name, or pick one above to fill
          * this box. SAVE always uses the text in this box. */
