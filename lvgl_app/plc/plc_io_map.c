@@ -254,6 +254,7 @@ void plc_io_map_clear(PlcIoMap *map, PlcIoSlot slot)
     map->slots[slot].pin = -1;
     map->slots[slot].func = -1;
     map->slots[slot].invert = 0u;
+    map->slots[slot].hold = 0u;
 }
 
 PlcStatus plc_io_map_set(PlcIoMap *map, PlcIoSlot slot, int pin, int func,
@@ -332,15 +333,18 @@ PlcStatus plc_io_map_set(PlcIoMap *map, PlcIoSlot slot, int pin, int func,
 
     {
         uint8_t invert = map->slots[slot].invert;
+        uint8_t hold = map->slots[slot].hold;
 
         if (map->slots[slot].pin != pin) {
             invert = 0u; /* a new pin starts non-inverted */
+            hold = 0u;   /* and unheld; both are properties of the wiring */
         }
         map->slots[slot].kind = def->is_rm_io ? PLC_IO_KIND_RM_IO :
                                                 PLC_IO_KIND_FIXED;
         map->slots[slot].pin = (int16_t)pin;
         map->slots[slot].func = (int16_t)func;
         map->slots[slot].invert = invert;
+        map->slots[slot].hold = hold;
     }
     return PLC_OK;
 }
@@ -478,6 +482,8 @@ PlcStatus plc_io_map_to_json(const PlcIoMap *map, char *buffer,
                             plc_json_new_string(fn->name));
         plc_json_object_add(entry, "invert",
                             plc_json_new_number(slot->invert ? 1.0 : 0.0));
+        plc_json_object_add(entry, "hold",
+                            plc_json_new_number(slot->hold ? 1.0 : 0.0));
         plc_json_array_add(slots, entry);
     }
     plc_json_object_add(root, "slots", slots);
@@ -569,6 +575,9 @@ PlcStatus plc_io_map_from_json(PlcIoMap *map, const char *text,
         }
         map->slots[slot].invert =
             plc_json_get_number(plc_json_object_get(entry, "invert")) > 0.0 ?
+                1u : 0u;
+        map->slots[slot].hold =
+            plc_json_get_number(plc_json_object_get(entry, "hold")) > 0.0 ?
                 1u : 0u;
     }
     plc_json_free(root);

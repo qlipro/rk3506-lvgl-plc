@@ -136,6 +136,7 @@ static void test_json_roundtrip(void)
     CHECK(plc_io_map_set(&map, PLC_IO_SLOT_X0, fixed, -1, &diag) == PLC_OK);
     CHECK(plc_io_map_set(&map, PLC_IO_SLOT_Y4, rmio1, pwm1, &diag) == PLC_OK);
     map.slots[PLC_IO_SLOT_X0].invert = 1u;
+    map.slots[PLC_IO_SLOT_X0].hold = 1u;
 
     CHECK(plc_io_map_to_json(&map, buffer, sizeof(buffer), &diag) == PLC_OK);
     CHECK(strstr(buffer, "\"format\"") != NULL);
@@ -145,6 +146,7 @@ static void test_json_roundtrip(void)
     CHECK(plc_io_map_from_json(&restored, buffer, &diag) == PLC_OK);
     CHECK(restored.slots[PLC_IO_SLOT_X0].pin == fixed);
     CHECK(restored.slots[PLC_IO_SLOT_X0].invert == 1u);
+    CHECK(restored.slots[PLC_IO_SLOT_X0].hold == 1u);
     CHECK(restored.slots[PLC_IO_SLOT_Y4].pin == rmio1);
     CHECK(restored.slots[PLC_IO_SLOT_Y4].func == pwm1);
     CHECK(restored.slots[PLC_IO_SLOT_Y0].kind == PLC_IO_KIND_NONE);

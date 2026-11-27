@@ -146,12 +146,70 @@ void plc_io_gpiod_destroy(PlcIoGpiod *gpio)
         return;
     }
     for (i = 0; i < gpio->line_count; ++i) {
-        gpiod_line_release(gpio->lines[i].handle);
+        if (gpio->lines[i].handle != NULL) {
+            gpiod_line_release(gpio->lines[i].handle);
+        }
     }
     for (i = 0; i < gpio->chip_count; ++i) {
         gpiod_chip_close(gpio->chips[i].chip);
     }
     free(gpio);
+}
+
+/* Slot index owning this line, or -1. */
+static int slot_for_line(const PlcIoMap *map, int chip, int line)
+{
+    int i;
+
+    for (i = 0; i < (int)PLC_IO_SLOT_COUNT; ++i) {
+        const PlcIoAssignment *assign = &map->slots[i];
+        const PlcIoPinDef *def;
+
+        if (assign->kind == PLC_IO_KIND_NONE || assign->pin < 0) {
+            continue;
+        }
+        def = plc_io_pin_at(assign->pin);
+        if (def != NULL && (int)def->chip == chip && (int)def->line == line) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void plc_io_gpiod_release_unheld(PlcIoGpiod *gpio, const PlcIoMap *map)
+{
+    int i;
+
+    if (gpio == NULL || map == NULL) {
+        return;
+    }
+    for (i = 0; i < gpio->line_count; ++i) {
+        int slot;
+
+        if (gpio->lines[i].handle == NULL) {
+            continue;
+        }
+        slot = slot_for_line(map, gpio->lines[i].chip, gpio->lines[i].line);
+        if (slot < 0 || map->slots[slot].hold == 0u) {
+            gpiod_line_release(gpio->lines[i].handle);
+            gpio->lines[i].handle = NULL;
+        }
+    }
+}
+
+int plc_io_gpiod_has_held(const PlcIoGpiod *gpio)
+{
+    int i;
+
+    if (gpio == NULL) {
+        return 0;
+    }
+    for (i = 0; i < gpio->line_count; ++i) {
+        if (gpio->lines[i].handle != NULL) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int gpiod_read(void *ctx, int chip, int line, int *value)

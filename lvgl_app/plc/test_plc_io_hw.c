@@ -194,7 +194,7 @@ static void test_pwm_function_is_not_driven(void)
     CHECK(fake_index(pin_chip("RM_IO1"), pin_line("RM_IO1")) == -1);
 }
 
-static void test_safe_off_forces_physical_low(void)
+static void test_safe_off_uses_slot_polarity(void)
 {
     PlcIoMap map;
     uint8_t y[PLC_Y_COUNT];
@@ -214,7 +214,9 @@ static void test_safe_off_forces_physical_low(void)
     CHECK(line->value == 0);
     line = fake_get(pin_chip("GPIO0_B5"), pin_line("GPIO0_B5"), 0);
     CHECK(line != NULL);
-    CHECK(line->value == 0); /* safe state ignores invert */
+    /* An inverted load is off when the pin sits high; forcing it low here
+     * would switch the load on instead of releasing it. */
+    CHECK(line->value == 1);
 }
 
 static void test_unassigned_y_not_written(void)
@@ -265,7 +267,7 @@ int main(void)
     test_read_inputs_maps_and_inverts();
     test_write_outputs_maps_and_inverts();
     test_pwm_function_is_not_driven();
-    test_safe_off_forces_physical_low();
+    test_safe_off_uses_slot_polarity();
     test_unassigned_y_not_written();
     test_driver_error_propagates();
     test_null_arguments();

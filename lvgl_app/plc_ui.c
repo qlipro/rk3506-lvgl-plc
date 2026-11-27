@@ -1732,7 +1732,12 @@ static int load_io_map(PlcIoMap *map)
 
 /* Release the driver. Safe to call when nothing is bound. clear_io() takes
  * the service lock, so the scan thread can no longer reach the driver before
- * we free it. */
+ * we free it.
+ *
+ * Slots marked `hold` keep their line claimed and stay at the safe level
+ * clear_io() just wrote; only the rest are released. That keeps an inverted
+ * output from floating high — which its external circuit reads as "on" — when
+ * the ladder stops. */
 static void unbind_hardware_io(void)
 {
     if (g_service != NULL) {
@@ -1740,8 +1745,19 @@ static void unbind_hardware_io(void)
     }
     g_io_bound = 0;
     if (g_gpiod != NULL) {
-        plc_io_gpiod_destroy(g_gpiod);
-        g_gpiod = NULL;
+        PlcIoMap map;
+
+        if (g_service != NULL && load_io_map(&map) == 0) {
+            plc_io_gpiod_release_unheld(g_gpiod, &map);
+        } else {
+            plc_io_gpiod_destroy(g_gpiod);
+            g_gpiod = NULL;
+            return;
+        }
+        if (!plc_io_gpiod_has_held(g_gpiod)) {
+            plc_io_gpiod_destroy(g_gpiod);
+            g_gpiod = NULL;
+        }
     }
 }
 
@@ -1757,6 +1773,12 @@ static int bind_hardware_io(void)
         return 0;
     }
     unbind_hardware_io();
+    /* A held line survived the previous unbind, so drop the old handle now:
+     * request next to it would hit EBUSY on our own claim. */
+    if (g_gpiod != NULL) {
+        plc_io_gpiod_destroy(g_gpiod);
+        g_gpiod = NULL;
+    }
     if (load_io_map(&map) != 0) {
         return 0;
     }

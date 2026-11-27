@@ -389,7 +389,9 @@ static void test_hardware_io_maps_and_inverts(void)
     CHECK(line->writes > 0);
     CHECK(line->value == 0); /* Y1 on but inverted */
 
-    /* STOP drives every mapped output low. */
+    /* STOP drives every mapped output to its safe level, which for an
+     * inverted slot is the *high* pin level: driving it low is exactly what
+     * energises the external circuit. */
     CHECK(plc_service_command(service, PLC_CMD_STOP) == PLC_OK);
     usleep(40000);
     line = fake_line(y0_def->chip, y0_def->line);
@@ -397,7 +399,7 @@ static void test_hardware_io_maps_and_inverts(void)
     CHECK(line->value == 0);
     line = fake_line(y1_def->chip, y1_def->line);
     CHECK(line != NULL);
-    CHECK(line->value == 0);
+    CHECK(line->value == 1);
 
     plc_service_clear_io(service);
     CHECK(plc_service_stop_thread(service) == PLC_OK);

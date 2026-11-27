@@ -89,6 +89,10 @@ typedef struct {
     int16_t pin;       /* index into the pin table, -1 when kind is NONE */
     int16_t func;      /* index into the function table, -1 for fixed GPIO */
     uint8_t invert;    /* 1 mirrors the electrical level */
+    /* Keep the line claimed after STOP/exit, held at its safe level. Without
+     * this the pin is released and floats, which an inverted output reads as
+     * "on" for as long as the external pull-up wins. */
+    uint8_t hold;
 } PlcIoAssignment;
 
 typedef struct {

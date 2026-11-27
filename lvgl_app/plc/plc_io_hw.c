@@ -109,6 +109,7 @@ int plc_io_hw_safe_off(const PlcIoMap *map, const PlcIoDriver *driver)
     for (i = (int)PLC_IO_X_SLOTS; i < (int)PLC_IO_SLOT_COUNT; ++i) {
         const PlcIoAssignment *assign = slot_assignment(map, i);
         const PlcIoPinDef *def;
+        int level;
 
         if (!slot_is_gpio_output(assign)) {
             continue;
@@ -117,7 +118,12 @@ int plc_io_hw_safe_off(const PlcIoMap *map, const PlcIoDriver *driver)
         if (def == NULL) {
             continue;
         }
-        if (driver->write_line(driver->ctx, def->chip, def->line, 0) != 0) {
+        /* "Off" is the logical 0 of the slot, not the physical 0 of the pin.
+         * An inverted output keeps its load released by sitting high, so
+         * writing a raw 0 here would switch it on — the exact opposite of a
+         * safe state. */
+        level = (assign->invert != 0u) ? 1 : 0;
+        if (driver->write_line(driver->ctx, def->chip, def->line, level) != 0) {
             return -1;
         }
     }

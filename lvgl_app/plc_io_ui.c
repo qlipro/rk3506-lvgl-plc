@@ -58,6 +58,7 @@ static int g_func_opt_count[PLC_IO_SLOT_COUNT];
 static lv_obj_t *g_pin_dd[PLC_IO_SLOT_COUNT];
 static lv_obj_t *g_func_dd[PLC_IO_SLOT_COUNT]; /* NULL for fixed-only slots */
 static lv_obj_t *g_inv_sw[PLC_IO_SLOT_COUNT];
+static lv_obj_t *g_hold_sw[PLC_IO_SLOT_COUNT];
 static lv_obj_t *g_cur_label[PLC_IO_SLOT_COUNT];
 
 static char g_map_path[256];
@@ -246,6 +247,17 @@ static void refresh_slot(PlcIoSlot slot)
         lv_obj_clear_state(g_inv_sw[slot], LV_STATE_CHECKED);
     }
 
+    if (assign->pin < 0) {
+        lv_obj_add_state(g_hold_sw[slot], LV_STATE_DISABLED);
+    } else {
+        lv_obj_clear_state(g_hold_sw[slot], LV_STATE_DISABLED);
+    }
+    if (assign->hold != 0u) {
+        lv_obj_add_state(g_hold_sw[slot], LV_STATE_CHECKED);
+    } else {
+        lv_obj_clear_state(g_hold_sw[slot], LV_STATE_CHECKED);
+    }
+
     update_current_label(slot);
     g_refreshing = 0;
 }
@@ -332,6 +344,23 @@ static void invert_changed_cb(lv_event_t *event)
     update_current_label(slot);
     set_status("%s invert = %u", plc_io_slot_name(slot),
                g_map.slots[slot].invert);
+}
+
+static void hold_changed_cb(lv_event_t *event)
+{
+    PlcIoSlot slot = (PlcIoSlot)(intptr_t)lv_event_get_user_data(event);
+
+    if (g_refreshing) {
+        return;
+    }
+    if (g_map.slots[slot].kind == PLC_IO_KIND_NONE) {
+        return;
+    }
+    g_map.slots[slot].hold =
+        lv_obj_has_state(g_hold_sw[slot], LV_STATE_CHECKED) ? 1u : 0u;
+    update_current_label(slot);
+    set_status("%s hold = %u", plc_io_slot_name(slot),
+               g_map.slots[slot].hold);
 }
 
 /* ---------- persistence ---------- */
@@ -542,6 +571,11 @@ static void make_row(lv_obj_t *parent, PlcIoSlot slot)
     lv_obj_add_event_cb(g_inv_sw[slot], invert_changed_cb,
                         LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)slot);
 
+    g_hold_sw[slot] = lv_switch_create(row);
+    lv_obj_set_size(g_hold_sw[slot], 50, 26);
+    lv_obj_add_event_cb(g_hold_sw[slot], hold_changed_cb,
+                        LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)slot);
+
     g_cur_label[slot] = lv_label_create(row);
     lv_obj_set_style_text_color(g_cur_label[slot], lv_color_hex(0x8899AA), 0);
     lv_obj_set_flex_grow(g_cur_label[slot], 1);
@@ -582,7 +616,7 @@ lv_obj_t *plc_io_create_screen(plc_io_back_cb_t back_cb)
     header = lv_label_create(screen);
     lv_label_set_text(header,
                       "Slot  Pin                        "
-                      "Function   Inv  Current");
+                      "Function   Inv  Hold  Current");
     lv_obj_set_style_text_color(header, lv_color_hex(0x8899AA), 0);
     lv_obj_align(header, LV_ALIGN_TOP_LEFT, 40, 54);
 
