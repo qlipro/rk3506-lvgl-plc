@@ -2572,7 +2572,9 @@ static void back_event_cb(lv_event_t *event)
         lv_keyboard_set_textarea(g_project_keyboard, NULL);
     }
     hide_project_keyboard();
-    stop_plc();
+    /* Leaving the editor does not stop the ladder: the scan thread is owned by
+     * RUN/STOP alone. The screen is created once at startup, so g_service,
+     * g_sim_timer and the outputs all keep running across the switch. */
     if (g_back_cb != NULL) {
         g_back_cb();
     }

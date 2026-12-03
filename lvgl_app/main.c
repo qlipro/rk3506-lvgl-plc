@@ -15,6 +15,7 @@
 #include "setting.h"
 #include "my_serial.h"
 #include "plc_ui.h"
+#include "duel/duel_ui.h"
 #include "plc_io_ui.h"
 
 static int quit = 0;
@@ -29,6 +30,7 @@ lv_obj_t * screen_serial;
 lv_obj_t * screen_sysinfo;
 lv_obj_t * screen_plc;
 lv_obj_t * screen_plc_io;
+lv_obj_t * screen_duel;
 lv_obj_t * sysinfo_label;
 
 /* ==========================================
@@ -44,6 +46,7 @@ static void my_cb(lv_event_t *e)
         case 3: lv_scr_load(screen_sysinfo);  break;
         case 4: lv_scr_load(screen_plc);      break;
         case 5: lv_scr_load(screen_plc_io);   break;
+        case 6: duel_ui_resume(); lv_scr_load(screen_duel); break;
         default: break;
     }
 }
@@ -128,10 +131,10 @@ void create_home_screen(void) {
     lv_obj_set_style_pad_gap(btn_box, 20, 0);
 
 
-    const char *names[] = {"setting", "function", "serial", "sysinfo", "plc", "plc io"};
-    lv_obj_t *btns[6];
+    const char *names[] = {"setting", "function", "serial", "sysinfo", "plc", "plc io", "duel"};
+    lv_obj_t *btns[7];
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         btns[i] = lv_btn_create(btn_box);
         lv_obj_set_size(btns[i], 120, 60);
 
@@ -156,6 +159,11 @@ void create_func_screen(void) {
 void create_serial_screen_obj(void) {
     screen_serial = lv_obj_create(NULL);
     create_serial_screen(screen_serial, go_to_home_void_cb);
+}
+
+void create_duel_screen_obj(void) {
+    screen_duel = lv_obj_create(NULL);
+    duel_ui_create(screen_duel, go_to_home_void_cb);
 }
 
 void create_plc_screen_obj(void) {
@@ -234,6 +242,7 @@ int main(int argc, char **argv) {
     create_sysinfo_screen();
     create_plc_screen_obj();
     create_plc_io_screen_obj();
+    create_duel_screen_obj();
     setting_init(lv_display_get_default(), sysinfo_timer);
     screen_settings = setting_create_screen(go_to_home_cb);
 
@@ -257,6 +266,9 @@ int main(int argc, char **argv) {
             serial_select_panel(2);
         } else if (strcmp(argv[1], "plc") == 0) {
             lv_scr_load(screen_plc);
+        } else if (strcmp(argv[1], "duel") == 0) {
+            duel_ui_resume();
+            lv_scr_load(screen_duel);
         }
     }
 
@@ -266,6 +278,7 @@ int main(int argc, char **argv) {
         usleep(1000);  /* 1ms */
     }
 
+    duel_ui_shutdown();
     plc_ui_shutdown();
     deinit_serial_hardware();
 
